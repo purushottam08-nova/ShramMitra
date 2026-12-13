@@ -1,15 +1,16 @@
+
 import { useEffect, useState } from "react";
 import { apiUrl } from "../config/api";
 
-
 type Application = {
   id: number;
-  scheme_name: string;
-  application_number?: string | null;
+  scheme_id: number;
+  reference_number?: string | null;
   status: string;
-  applied_at?: string | null;
-  updated_at?: string | null;
+  application_date?: string | null;
+  created_at: string;
   next_action?: string | null;
+  days_in_current_status?: number | null;
 };
 
 type ApplicationHistory = {
@@ -38,9 +39,9 @@ const formatStatus = (status: string) =>
 
 export default function ApplicationTracking({ token }: Props) {
   const [applications, setApplications] = useState<Application[]>([]);
-  const [history, setHistory] = useState<Record<number, ApplicationHistory[]>>(
-    {}
-  );
+  const [history, setHistory] = useState<
+    Record<number, ApplicationHistory[]>
+  >({});
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState<number | null>(null);
@@ -51,7 +52,7 @@ export default function ApplicationTracking({ token }: Props) {
     setError("");
 
     try {
-      const response = await fetch(`${apiUrl("/applications/me")}`, {
+      const response = await fetch(apiUrl("/applications/"), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -75,10 +76,11 @@ export default function ApplicationTracking({ token }: Props) {
 
   const loadHistory = async (applicationId: number) => {
     setHistoryLoading(applicationId);
+    setError("");
 
     try {
       const response = await fetch(
-        `${apiUrl(`/applications/${applicationId}/history`)}`,
+        apiUrl(`/applications/${applicationId}/history`),
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -169,10 +171,10 @@ export default function ApplicationTracking({ token }: Props) {
               <article className="item-card" key={application.id}>
                 <div className="item-heading">
                   <div>
-                    <h3>{application.scheme_name}</h3>
+                    <h3>Scheme #{application.scheme_id}</h3>
                     <p className="muted">
                       Reference:{" "}
-                      {application.application_number || application.id}
+                      {application.reference_number || `APP-${application.id}`}
                     </p>
                   </div>
 
@@ -183,24 +185,21 @@ export default function ApplicationTracking({ token }: Props) {
 
                 <div className="application-meta">
                   <p className="muted">
-                    Applied: {formatDate(application.applied_at)}
+                    Applied:{" "}
+                    {formatDate(application.application_date || application.created_at)}
                   </p>
 
                   <p className="muted">
-                    Last updated: {formatDate(application.updated_at)}
+                    Days in current status:{" "}
+                    {application.days_in_current_status ?? "—"}
                   </p>
                 </div>
 
                 <div className="application-next-action">
                   <strong>Next action</strong>
-
                   <p>
                     {application.next_action ||
-                      (application.status.toLowerCase() === "approved"
-                        ? "Your application has been approved. Check the official portal for benefit details."
-                        : application.status.toLowerCase() === "rejected"
-                          ? "Check the rejection reason on the official portal. Contact the relevant department if needed."
-                          : "Check the official portal for updates and any pending documents or verification.")}
+                      "Check the official portal for updates and any pending documents or verification."}
                   </p>
                 </div>
 
@@ -223,11 +222,9 @@ export default function ApplicationTracking({ token }: Props) {
                         {history[application.id].map((entry) => (
                           <li key={entry.id}>
                             <strong>{formatStatus(entry.status)}</strong>
-
                             <p className="muted">
                               {formatDate(entry.changed_at)}
                             </p>
-
                             {entry.note && <p>{entry.note}</p>}
                           </li>
                         ))}
